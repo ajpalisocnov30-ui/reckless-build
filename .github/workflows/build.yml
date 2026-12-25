@@ -1,0 +1,36 @@
+name: Build Reckless WASM
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack source
+        run: |
+          for f in ./*; do [ -f "$f" ] && tar -xzf "$f" 2>/dev/null && break; done
+          test -d Reckless-0.9.0
+
+      - name: Install Rust target
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+
+      - name: Download network
+        run: curl -fL -o "$GITHUB_WORKSPACE/v54-5478683c.nnue" https://github.com/codedeliveryservice/RecklessNetworks/releases/download/networks/v54-5478683c.nnue
+
+      - name: Build
+        run: EVALFILE="$GITHUB_WORKSPACE/v54-5478683c.nnue" bash Reckless-0.9.0/wasm/build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reckless-wasm
+          path: Reckless-0.9.0/dist/reckless.wasm
+
+      - name: Smoke test
+        run: cd Reckless-0.9.0/dist && node node-smoke.js reckless.wasm
